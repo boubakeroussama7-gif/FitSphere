@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+
+jobs:
+  build:
+    name: Build frontend & check API syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check API modules parse
+        run: |
+          for f in api/index.js api/_lib/*.js api/_lib/routes/*.js scripts/*.js scripts/test/*.js; do
+            node --check "$f"
+          done
+
+      - name: Build frontend
+        run: npm run build
+
+  api-tests:
+    name: API integration tests (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fitsphere
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/fitsphere
+      PORT: 8080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - name: Start API
+        run: |
+          node scripts/dev-server.js > api.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8080/api/health && break || sleep 1
+          done
+      - name: Run tests
+        run: node scripts/test/run.js
+      - name: API log
+        if: failure()
+        run: cat api.log

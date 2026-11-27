@@ -1,0 +1,25 @@
+# Environment variables (never commit real credentials)
+.env
+.env.local
+.env.*.local
+
+# Dependencies & build output
+node_modules/
+dist/
+.vercel/
+*.local
+
+# Logs & temp
+logs/
+*.log
+npm-debug.log*
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.iml
